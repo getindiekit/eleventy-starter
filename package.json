@@ -1,5 +1,5 @@
 {
-  "name": "indiekit-eleventy-starter",
+  "name": "eleventy-starter",
   "private": true,
   "type": "module",
   "engines": { "node": ">=24.17" },

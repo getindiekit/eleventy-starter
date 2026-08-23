@@ -1,4 +1,4 @@
-# indiekit-eleventy-starter
+# eleventy-starter
 
 A working [Indiekit](https://getindiekit.com) + [Eleventy](https://www.11ty.dev) site.
 Click **Use this template**, and you have a site that publishes posts and serves them at
