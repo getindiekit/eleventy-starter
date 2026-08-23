@@ -40,6 +40,10 @@ permalink: /index.html
     dir: {
       input: "content",
       output: "_site",
+      // `includes` and `data` are resolved relative to `input`, not the
+      // project root, so a root-level `_includes`/`_data` dir needs `../`
+      // to be found — dropping it wouldn't error, just silently stop
+      // reading templates/metadata from these directories.
       includes: "../_includes",
       data: "../_data",
     },
