@@ -21,8 +21,38 @@ const token = jwt.sign({ me: SITE, scope: "create media" }, SECRET, {
   expiresIn: "10m",
 });
 
-const PHOTO = "https://example.com/p.jpg";
 const LIKED = "https://example.com/y";
+
+// Upload a 1×1 GIF FIRST, so the photo post can reference an image that really
+// exists on this site. Testing a photo post against an off-site URL proves only
+// that a string was copied into an attribute — it never exercises the flow a
+// user actually takes: upload, then post referencing the upload.
+const gif = Buffer.from(
+  "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+  "base64",
+);
+const form = new FormData();
+form.append("file", new Blob([gif], { type: "image/gif" }), "pixel.gif");
+
+const upload = await fetch(`${INDIEKIT}/media`, {
+  method: "POST",
+  headers: { authorization: `Bearer ${token}` },
+  body: form,
+});
+const PHOTO = upload.headers.get("location");
+
+if (!PHOTO) {
+  console.error(
+    `Media upload to ${INDIEKIT}/media returned no Location header ` +
+      `(status ${upload.status}). The photo post cannot reference an uploaded image.`,
+  );
+  process.exit(1);
+}
+
+// Indiekit relativises media URLs that live on the publication's own host, so
+// the upload's absolute Location becomes a site-relative src in the post.
+// Compare paths, which holds whichever form is stored.
+const PHOTO_PATH = new URL(PHOTO, SITE).pathname;
 
 // [type, properties, strings the page must contain, strings it must not]
 const TYPES = [
@@ -32,7 +62,7 @@ const TYPES = [
   ["like", { "like-of": LIKED }, [LIKED]],
   ["reply", { "in-reply-to": "https://example.com/z", content: "MARKER_reply" }, ["MARKER_reply"]],
   // `[object Object]` is what a template that stringifies the photo object emits.
-  ["photo", { photo: PHOTO, content: "MARKER_photo" }, ["MARKER_photo", PHOTO], ["[object Object]"]],
+  ["photo", { photo: PHOTO, content: "MARKER_photo" }, ["MARKER_photo", PHOTO_PATH], ["[object Object]"]],
 ];
 
 let failed = 0;
@@ -81,20 +111,8 @@ for (const [type, properties, wants, banned = []] of TYPES) {
   published.push([type, location, wants, banned]);
 }
 
-// Media: upload a 1×1 GIF and confirm it resolves where Indiekit says.
-const gif = Buffer.from(
-  "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
-  "base64",
-);
-const form = new FormData();
-form.append("file", new Blob([gif], { type: "image/gif" }), "pixel.gif");
-
-const upload = await fetch(`${INDIEKIT}/media`, {
-  method: "POST",
-  headers: { authorization: `Bearer ${token}` },
-  body: form,
-});
-published.push(["media", upload.headers.get("location"), [], []]);
+// The uploaded image itself must be served — the photo post above links to it.
+published.push(["media", PHOTO, [], []]);
 
 rmSync("_site", { recursive: true, force: true });
 execFileSync("npx", ["@11ty/eleventy", "--quiet"], { stdio: "ignore" });
@@ -105,8 +123,17 @@ for (const [type, url, wants, banned] of published) {
     const response = await fetch(url, { redirect: "follow" });
     if (response.status !== 200) throw new Error(`${response.status} ${url}`);
 
-    // The upload is a binary GIF, not HTML: resolving with a 200 IS the assertion.
-    if (type === "media") return check(type, true, url);
+    // The upload must be served AS an image — an HTML error page also returns
+    // 200, so the status alone proves nothing.
+    if (type === "media") {
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.startsWith("image/")) {
+        throw new Error(
+          `${url} served as ${contentType || "no content-type"}, not an image`,
+        );
+      }
+      return check(type, true, url);
+    }
 
     const html = await response.text();
     const problems = [
