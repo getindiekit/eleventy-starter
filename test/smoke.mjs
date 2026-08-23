@@ -4,6 +4,8 @@ import process from "node:process";
 
 import jwt from "jsonwebtoken";
 
+import { captureLocalStore } from "./local-store-guard.mjs";
+
 if (fs.existsSync(".env")) process.loadEnvFile(".env");
 
 const INDIEKIT = process.env.INDIEKIT_URL || "http://localhost:3000";
@@ -44,11 +46,11 @@ const build = () => {
 /** This test publishes and deletes. If INDIEKIT_URL answers from an Indiekit
  * that is not this repo's, the write lands in someone else's store — so bail
  * out before building or deleting anything. */
-const assertLocalStore = (location) => {
-  const file = `content${new URL(location).pathname}.md`;
-  if (fs.existsSync(file)) return;
+const localStoreHasNewPost = captureLocalStore();
+const assertLocalStore = () => {
+  if (localStoreHasNewPost()) return;
   console.error(
-    `The post published to ${INDIEKIT} did not appear at ${file}.\n` +
+    `No new .md file appeared under ./content after publishing to ${INDIEKIT}.\n` +
       `That is not the Indiekit this repo configures, and this test writes and\n` +
       `deletes posts. Aborting rather than touching an instance we do not own.\n` +
       `Set INDIEKIT_URL to your own instance (default http://localhost:3000).`,
@@ -90,7 +92,7 @@ await step("response carries a Location header", async () => {
   check("response carries a Location header", Boolean(location), location || "none");
 });
 
-if (location) assertLocalStore(location);
+if (location) assertLocalStore();
 
 // 2. the reported URL resolves, following redirects
 await step("reported URL resolves to 200", async () => {
