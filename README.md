@@ -21,6 +21,12 @@ npm run build && npm run serve   # your site on :8080
 
 Publish a post in Indiekit and open the URL it gives you.
 
+When you deploy, set `INDIEKIT_URL` to where Indiekit actually runs before building. The
+`authorization_endpoint`, `token_endpoint` and `micropub` `<link rel>` tags are built from
+it, and the default is `http://localhost:3000` — which on a public site points every
+visitor at their own machine, so IndieAuth works for nobody. Set it in the build
+environment, not in `.env`: `.env` is read by Indiekit and the tests, not by Eleventy.
+
 ## URL modes
 
 **Default — dateless.** `indiekit.config.js` sets `path` and `url` to the same shape for
@@ -45,6 +51,47 @@ export default {
 
 One file per post type. See [indiekit#902](https://github.com/getindiekit/indiekit/issues/902)
 for why this is needed.
+
+## How the Eleventy starter differs
+
+The starters are the same idea per generator, but Eleventy is not Hugo and this one does
+not pretend otherwise. What is genuinely different here:
+
+**Markdown renders with no layout at all.** Delete `content/content.11tydata.js` and every
+post is still a page — just a bare `<p>`. Hugo with no `layouts/` emits no HTML whatsoever.
+`_includes/base.njk` adds the microformats and the IndieAuth `<link rel>` tags; it is not
+what makes pages exist.
+
+**`eleventyConfig.setUseGitIgnore(false)` is mandatory.** Eleventy honours `.gitignore` by
+default, and `.gitignore` excludes `content/*` — the user's own posts. Without that one
+line Eleventy writes the index and nothing else, and says nothing about it.
+
+**`dir.includes` and `dir.data` resolve relative to `dir.input`**, which is why both use
+`../`. Write `data: "_data"` and Eleventy looks for `content/_data`, finds nothing, and
+builds every page with an empty `metadata` — blank `<title>`, and IndieAuth tags pointing
+at `/auth` instead of at your Indiekit.
+
+**The store points straight at `content/`**, Eleventy's input directory, so uploads land in
+`content/media` and a passthrough copy serves them at `/media`. The Hugo sibling's store is
+the repository root, because Hugo wants posts in `content/` and uploads in `static/`.
+
+**`npm run build` clears `_site` itself**, because Eleventy has no documented output
+cleaner (Hugo has `--cleanDestinationDir`). So deleting a post's Markdown file and
+rebuilding unpublishes it. Watch mode is the exception: `eleventy --serve` logs
+`File deleted:` and rebuilds, but never prunes the old output — the deleted post keeps
+being served until the next clean build.
+
+**`preset-eleventy` needs the `postTypes` block above.** Left to its defaults it writes
+`notes/2026-08-23-slug.md` but reports `/notes/2026/08/23/slug`, which Eleventy serves at
+`/notes/2026-08-23-slug/` — so the URL Indiekit hands you 404s
+([indiekit#902](https://github.com/getindiekit/indiekit/issues/902)). Setting `path` and
+`url` to the same dateless shape is what keeps the two halves in step. The Hugo sibling
+needs none of this.
+
+**`content/content.11tydata.js` ships with the template** — it is what applies the layout
+to everything Indiekit writes. That is why `.gitignore` says `content/*` and then
+`!content/content.11tydata.js`: a directory-style `content/` ignore cannot be negated, so
+the file has to be exempted this way.
 
 ## What this is not
 
