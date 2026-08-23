@@ -41,6 +41,21 @@ const build = () => {
   execFileSync("npx", ["@11ty/eleventy", "--quiet"], { stdio: "ignore" });
 };
 
+/** This test publishes and deletes. If INDIEKIT_URL answers from an Indiekit
+ * that is not this repo's, the write lands in someone else's store — so bail
+ * out before building or deleting anything. */
+const assertLocalStore = (location) => {
+  const file = `content${new URL(location).pathname}.md`;
+  if (fs.existsSync(file)) return;
+  console.error(
+    `The post published to ${INDIEKIT} did not appear at ${file}.\n` +
+      `That is not the Indiekit this repo configures, and this test writes and\n` +
+      `deletes posts. Aborting rather than touching an instance we do not own.\n` +
+      `Set INDIEKIT_URL to your own instance (default http://localhost:3000).`,
+  );
+  process.exit(1);
+};
+
 /** Poll a URL until it returns the wanted status, following redirects. */
 const poll = async (url, want, timeoutMs = 20_000) => {
   const deadline = Date.now() + timeoutMs;
@@ -74,6 +89,8 @@ await step("response carries a Location header", async () => {
   location = created.headers.get("location");
   check("response carries a Location header", Boolean(location), location || "none");
 });
+
+if (location) assertLocalStore(location);
 
 // 2. the reported URL resolves, following redirects
 await step("reported URL resolves to 200", async () => {

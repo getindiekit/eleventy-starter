@@ -54,8 +54,8 @@ theme. Add what you need.
 ## Tests
 
 ```sh
-npm run smoke        # publish → resolve → marker → index → delete → 404
-npm run test:types   # all six default post types, plus media upload
+npm run smoke        # publish → resolve → marker → index (→ delete → 404 with MONGO_URL)
+npm run test:types   # all six default post types render their content, plus media upload
 ```
 
 Both run against static output on a plain static server, not Eleventy's dev server —
@@ -70,7 +70,8 @@ request fails ([indiekit#904](https://github.com/getindiekit/indiekit/issues/904
 `npm run smoke` reflects this — with no `MONGO_URL` set it reports
 
 ```
-skip deleted post returns 404 — requires MongoDB
+skip deleted post returns 404 — requires MongoDB (upstream: delete needs a posts collection)
+
 5/5 assertions passed, 1 skipped
 ```
 

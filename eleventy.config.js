@@ -1,7 +1,7 @@
 export default function (eleventyConfig) {
   // .gitignore has `content/*` + a negation Eleventy can't honor (no negative
-  // pattern support), which would silently exclude every post. Our own
-  // ignores (_site, node_modules) are handled via config below instead.
+  // pattern support), which would silently exclude every post. Nothing else
+  // needs ignoring: `_site` and `node_modules` sit outside `dir.input`.
   eleventyConfig.setUseGitIgnore(false);
 
   // Indiekit writes uploads to content/media — copy them through untouched.
@@ -40,10 +40,8 @@ permalink: /index.html
     dir: {
       input: "content",
       output: "_site",
-      // `includes` and `data` are resolved relative to `input`, not the
-      // project root, so a root-level `_includes`/`_data` dir needs `../`
-      // to be found — dropping it wouldn't error, just silently stop
-      // reading templates/metadata from these directories.
+      // Resolved relative to `input`, not the project root: without `../`
+      // Eleventy silently stops finding these directories.
       includes: "../_includes",
       data: "../_data",
     },

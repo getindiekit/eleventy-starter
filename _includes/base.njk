@@ -17,8 +17,10 @@ img{max-width:100%;height:auto}
 <p><a href="/">&larr; index</a></p>
 <article class="h-entry">
   {% if title %}<h1 class="p-name">{{ title }}</h1>{% endif %}
-  {% if date %}<time class="dt-published" datetime="{{ date }}">{{ date }}</time>{% endif %}
-  {% if photo %}{% for image in photo %}<img class="u-photo" src="{{ image }}" alt="">{% endfor %}{% endif %}
+  {# YAML gives a Date, a hand-written file may give a string: mf2 needs ISO 8601 either way. #}
+  {% if date %}{% set iso = date.toISOString() if date.toISOString else date %}<time class="dt-published" datetime="{{ iso }}">{{ iso }}</time>{% endif %}
+  {# Indiekit writes photo as [{url, alt}]; tolerate a bare string too. #}
+  {% if photo %}{% for image in photo %}<img class="u-photo" src="{{ image.url or image }}" alt="{{ image.alt or '' }}">{% endfor %}{% endif %}
   {% if bookmarkOf %}<a class="u-bookmark-of" href="{{ bookmarkOf }}">{{ bookmarkOf }}</a>{% endif %}
   {% if likeOf %}<a class="u-like-of" href="{{ likeOf }}">{{ likeOf }}</a>{% endif %}
   {% if inReplyTo %}<a class="u-in-reply-to" href="{{ inReplyTo }}">{{ inReplyTo }}</a>{% endif %}

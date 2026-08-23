@@ -8,21 +8,64 @@ if (fs.existsSync(".env")) process.loadEnvFile(".env");
 
 const INDIEKIT = process.env.INDIEKIT_URL || "http://localhost:3000";
 const SITE = process.env.PUBLICATION_URL || "http://localhost:8080";
-const token = jwt.sign({ me: SITE, scope: "create media" }, process.env.SECRET, {
+const SECRET = process.env.SECRET;
+
+if (!SECRET) {
+  console.error("SECRET is not set. Copy .env.example to .env and fill it in.");
+  process.exit(1);
+}
+
+const token = jwt.sign({ me: SITE, scope: "create media" }, SECRET, {
   expiresIn: "10m",
 });
 
+const PHOTO = "https://example.com/p.jpg";
+const LIKED = "https://example.com/y";
+
+// [type, properties, strings the page must contain, strings it must not]
 const TYPES = [
-  ["article", { name: "An Article", content: "MARKER_article" }],
-  ["note", { content: "MARKER_note" }],
-  ["bookmark", { "bookmark-of": "https://example.com/x", content: "MARKER_bookmark" }],
-  ["like", { "like-of": "https://example.com/y" }],
-  ["reply", { "in-reply-to": "https://example.com/z", content: "MARKER_reply" }],
-  ["photo", { photo: "https://example.com/p.jpg", content: "MARKER_photo" }],
+  ["article", { name: "An Article", content: "MARKER_article" }, ["MARKER_article"]],
+  ["note", { content: "MARKER_note" }, ["MARKER_note"]],
+  ["bookmark", { "bookmark-of": "https://example.com/x", content: "MARKER_bookmark" }, ["MARKER_bookmark"]],
+  ["like", { "like-of": LIKED }, [LIKED]],
+  ["reply", { "in-reply-to": "https://example.com/z", content: "MARKER_reply" }, ["MARKER_reply"]],
+  // `[object Object]` is what a template that stringifies the photo object emits.
+  ["photo", { photo: PHOTO, content: "MARKER_photo" }, ["MARKER_photo", PHOTO], ["[object Object]"]],
 ];
 
+let failed = 0;
+const check = (name, ok, detail = "") => {
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${name.padEnd(9)} ${detail}`);
+};
+
+/** Run an assertion step; a thrown error (null Location, bad fetch, missing
+ * marker) becomes a FAIL for `name` instead of crashing the script. */
+const step = async (name, fn) => {
+  try {
+    await fn();
+  } catch (error) {
+    check(name, false, error.message);
+  }
+};
+
+/** These tests publish (and smoke.mjs deletes). If INDIEKIT_URL answers from
+ * an Indiekit that is not this repo's, the write lands in someone else's
+ * store — so bail out before building or deleting anything. */
+const assertLocalStore = (location) => {
+  const file = `content${new URL(location).pathname}.md`;
+  if (fs.existsSync(file)) return;
+  console.error(
+    `The post published to ${INDIEKIT} did not appear at ${file}.\n` +
+      `That is not the Indiekit this repo configures, and these tests write and\n` +
+      `delete posts. Aborting rather than touching an instance we do not own.\n` +
+      `Set INDIEKIT_URL to your own instance (default http://localhost:3000).`,
+  );
+  process.exit(1);
+};
+
 const published = [];
-for (const [type, properties] of TYPES) {
+for (const [type, properties, wants, banned = []] of TYPES) {
   const response = await fetch(`${INDIEKIT}/micropub`, {
     method: "POST",
     headers: {
@@ -31,7 +74,9 @@ for (const [type, properties] of TYPES) {
     },
     body: new URLSearchParams({ h: "entry", ...properties }),
   });
-  published.push([type, response.headers.get("location")]);
+  const location = response.headers.get("location");
+  if (location) assertLocalStore(location);
+  published.push([type, location, wants, banned]);
 }
 
 // Media: upload a 1×1 GIF and confirm it resolves where Indiekit says.
@@ -47,17 +92,29 @@ const upload = await fetch(`${INDIEKIT}/media`, {
   headers: { authorization: `Bearer ${token}` },
   body: form,
 });
-published.push(["media", upload.headers.get("location")]);
+published.push(["media", upload.headers.get("location"), [], []]);
 
 rmSync("_site", { recursive: true, force: true });
 execFileSync("npx", ["@11ty/eleventy", "--quiet"], { stdio: "ignore" });
 
-let failed = 0;
-for (const [type, url] of published) {
-  const response = await fetch(url, { redirect: "follow" });
-  const ok = response.status === 200;
-  if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"} ${type.padEnd(9)} ${response.status} ${url}`);
+for (const [type, url, wants, banned] of published) {
+  await step(type, async () => {
+    if (!url) throw new Error("publish returned no Location header");
+    const response = await fetch(url, { redirect: "follow" });
+    if (response.status !== 200) throw new Error(`${response.status} ${url}`);
+
+    // The upload is a binary GIF, not HTML: resolving with a 200 IS the assertion.
+    if (type === "media") return check(type, true, url);
+
+    const html = await response.text();
+    const problems = [
+      ...wants.filter((w) => !html.includes(w)).map((w) => `lacks ${w}`),
+      ...banned.filter((b) => html.includes(b)).map((b) => `contains ${b}`),
+    ];
+    if (problems.length) throw new Error(`${url} ${problems.join("; ")}`);
+    check(type, true, url);
+  });
 }
+
 console.log(`\n${published.length - failed}/${published.length} resolve`);
 process.exit(failed === 0 ? 0 : 1);

@@ -2,6 +2,10 @@ node_modules/
 _site/
 .env
 
+# A lockfile authored now would pin Indiekit beta transitives for anyone
+# cloning this template months later. CI uses `npm install`.
+package-lock.json
+
 # The user's posts are theirs, not the template's — but the data file that
 # applies the layout MUST ship with the template.
 content/*
