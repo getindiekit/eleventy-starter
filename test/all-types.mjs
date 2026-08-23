@@ -32,18 +32,6 @@ for (const [type, properties] of TYPES) {
   published.push([type, response.headers.get("location")]);
 }
 
-rmSync("_site", { recursive: true, force: true });
-execFileSync("npx", ["@11ty/eleventy", "--quiet"], { stdio: "ignore" });
-
-let failed = 0;
-for (const [type, url] of published) {
-  const response = await fetch(url, { redirect: "follow" });
-  const ok = response.status === 200;
-  if (!ok) failed++;
-  console.log(`${ok ? "ok  " : "FAIL"} ${type.padEnd(9)} ${response.status} ${url}`);
-}
-console.log(`\n${published.length - failed}/${published.length} post types resolve`);
-
 // Media: upload a 1×1 GIF and confirm it resolves where Indiekit says.
 const gif = Buffer.from(
   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
@@ -57,13 +45,17 @@ const upload = await fetch(`${INDIEKIT}/media`, {
   headers: { authorization: `Bearer ${token}` },
   body: form,
 });
-const mediaUrl = upload.headers.get("location");
+published.push(["media", upload.headers.get("location")]);
 
 rmSync("_site", { recursive: true, force: true });
 execFileSync("npx", ["@11ty/eleventy", "--quiet"], { stdio: "ignore" });
 
-const mediaResponse = await fetch(mediaUrl, { redirect: "follow" });
-const mediaOk = mediaResponse.status === 200;
-if (!mediaOk) failed++;
-console.log(`${mediaOk ? "ok  " : "FAIL"} media     ${mediaResponse.status} ${mediaUrl}`);
+let failed = 0;
+for (const [type, url] of published) {
+  const response = await fetch(url, { redirect: "follow" });
+  const ok = response.status === 200;
+  if (!ok) failed++;
+  console.log(`${ok ? "ok  " : "FAIL"} ${type.padEnd(9)} ${response.status} ${url}`);
+}
+console.log(`\n${published.length - failed}/${published.length} resolve`);
 process.exit(failed === 0 ? 0 : 1);
