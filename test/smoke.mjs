@@ -20,6 +20,16 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
 };
 
+/** Run an assertion step; a thrown error (bad fetch, poll timeout, missing
+ * upstream value) becomes a FAIL for `name` instead of crashing the script. */
+const step = async (name, fn) => {
+  try {
+    await fn();
+  } catch (error) {
+    check(name, false, error.message);
+  }
+};
+
 const token = jwt.sign({ me: SITE, scope: "create delete" }, SECRET, {
   expiresIn: "10m",
 });
@@ -42,46 +52,65 @@ const poll = async (url, want, timeoutMs = 20_000) => {
   throw new Error(`${url} never returned ${want} (last was ${last})`);
 };
 
-// 1. publish
-const created = await fetch(`${INDIEKIT}/micropub`, {
-  method: "POST",
-  headers: {
-    authorization: `Bearer ${token}`,
-    "content-type": "application/x-www-form-urlencoded",
-  },
-  body: new URLSearchParams({ h: "entry", content: `${MARKER} smoke test` }),
-});
-check("publish returns 202", created.status === 202, `got ${created.status}`);
+let created, location, page, html, path;
 
-const location = created.headers.get("location");
-check("response carries a Location header", Boolean(location), location || "none");
+// 1. publish
+await step("publish returns 202", async () => {
+  created = await fetch(`${INDIEKIT}/micropub`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ h: "entry", content: `${MARKER} smoke test` }),
+  });
+  check("publish returns 202", created.status === 202, `got ${created.status}`);
+});
+
+await step("response carries a Location header", async () => {
+  if (!created) throw new Error("no response from publish request");
+  location = created.headers.get("location");
+  check("response carries a Location header", Boolean(location), location || "none");
+});
 
 // 2. the reported URL resolves, following redirects
 build();
-const page = await poll(location, 200);
-check("reported URL resolves to 200", page.status === 200, location);
+await step("reported URL resolves to 200", async () => {
+  if (!location) throw new Error("no Location header to poll");
+  page = await poll(location, 200);
+  check("reported URL resolves to 200", page.status === 200, location);
+});
 
 // 3. the body contains this post's marker
-const html = await page.text();
-check("page body contains the marker", html.includes(MARKER), MARKER);
+await step("page body contains the marker", async () => {
+  if (!page) throw new Error("no page fetched");
+  html = await page.text();
+  check("page body contains the marker", html.includes(MARKER), MARKER);
+});
 
 // 4. the post is linked from the index
-const index = await (await fetch(`${SITE}/`)).text();
-const path = new URL(location).pathname;
-check("index links the post", index.includes(path), path);
+await step("index links the post", async () => {
+  if (!location) throw new Error("no Location header to check");
+  path = new URL(location).pathname;
+  const index = await (await fetch(`${SITE}/`)).text();
+  check("index links the post", index.includes(path), path);
+});
 
 // 5. deleting it unpublishes it
-await fetch(`${INDIEKIT}/micropub`, {
-  method: "POST",
-  headers: {
-    authorization: `Bearer ${token}`,
-    "content-type": "application/x-www-form-urlencoded",
-  },
-  body: new URLSearchParams({ action: "delete", url: location }),
+await step("deleted post returns 404", async () => {
+  if (!location) throw new Error("no Location header to delete");
+  await fetch(`${INDIEKIT}/micropub`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ action: "delete", url: location }),
+  });
+  build();
+  await poll(location, 404);
+  check("deleted post returns 404", true, path);
 });
-build();
-await poll(location, 404);
-check("deleted post returns 404", true, path);
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} assertions passed`);
