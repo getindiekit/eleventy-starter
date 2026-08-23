@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { rmSync } from "node:fs";
+import fs, { rmSync } from "node:fs";
 import process from "node:process";
 
 import jwt from "jsonwebtoken";
+
+if (fs.existsSync(".env")) process.loadEnvFile(".env");
 
 const INDIEKIT = process.env.INDIEKIT_URL || "http://localhost:3000";
 const SITE = process.env.PUBLICATION_URL || "http://localhost:8080";
