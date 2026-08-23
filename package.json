@@ -5,7 +5,7 @@
   "engines": { "node": ">=24.17" },
   "scripts": {
     "start": "indiekit serve",
-    "build": "eleventy",
+    "build": "node -e \"require('node:fs').rmSync('_site',{recursive:true,force:true})\" && eleventy",
     "serve": "npx http-server _site -p 8080 -s",
     "smoke": "node test/smoke.mjs",
     "test:types": "node test/all-types.mjs"
