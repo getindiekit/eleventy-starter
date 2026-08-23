@@ -1,0 +1,22 @@
+{
+  "name": "indiekit-eleventy-starter",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24.17" },
+  "scripts": {
+    "start": "indiekit serve",
+    "build": "eleventy",
+    "serve": "npx http-server _site -p 8080 -s",
+    "smoke": "node test/smoke.mjs"
+  },
+  "dependencies": {
+    "@indiekit/indiekit": "^1.0.0-beta.29",
+    "@indiekit/preset-eleventy": "^1.0.0-beta.28",
+    "@indiekit/store-file-system": "^1.0.0-beta.28",
+    "@11ty/eleventy": "^3.1.6"
+  },
+  "devDependencies": {
+    "bcrypt": "^5.1.1",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

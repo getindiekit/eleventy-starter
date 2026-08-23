@@ -1,0 +1,8 @@
+node_modules/
+_site/
+.env
+
+# The user's posts are theirs, not the template's — but the data file that
+# applies the layout MUST ship with the template.
+content/*
+!content/content.11tydata.js
