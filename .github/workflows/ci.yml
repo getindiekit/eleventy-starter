@@ -5,15 +5,27 @@ on: [push, pull_request]
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [24]
+        mongodb-version: [8]
     env:
       SECRET: ci-secret-not-used-outside-this-job
       PUBLICATION_URL: http://localhost:8080
       INDIEKIT_URL: http://localhost:3000
+      # With a database the delete assertion runs for real; without one the
+      # smoke test skips it (getindiekit/indiekit#904).
+      MONGO_URL: mongodb://localhost:27017/indiekit
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: "24"
+          node-version: ${{ matrix.node-version }}
+      # Same action upstream Indiekit uses in its own build workflow.
+      - name: Start MongoDB
+        uses: supercharge/mongodb-github-action@1.12.1
+        with:
+          mongodb-version: ${{ matrix.mongodb-version }}
       - run: npm install
 
       # Servers and tests share one step: each `run:` is a separate shell, so a
