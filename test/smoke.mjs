@@ -74,8 +74,8 @@ await step("response carries a Location header", async () => {
 });
 
 // 2. the reported URL resolves, following redirects
-build();
 await step("reported URL resolves to 200", async () => {
+  build();
   if (!location) throw new Error("no Location header to poll");
   page = await poll(location, 200);
   check("reported URL resolves to 200", page.status === 200, location);
