@@ -19,7 +19,9 @@ into `PASSWORD_SECRET`, and restart. Then in a second terminal:
 npm run build && npm run serve   # your site on :8080
 ```
 
-Publish a post in Indiekit and open the URL it gives you.
+Publish a post in Indiekit, then **re-run `npm run build`** and open the URL it gave you.
+Nothing watches for you: `npm run build` is one-shot, so a freshly published post 404s
+until you rebuild.
 
 When you deploy, set `INDIEKIT_URL` to where Indiekit actually runs before building. The
 `authorization_endpoint`, `token_endpoint` and `micropub` `<link rel>` tags are built from
