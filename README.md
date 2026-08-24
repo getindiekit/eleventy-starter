@@ -35,24 +35,29 @@ environment, not in `.env`: `.env` is read by Indiekit and the tests, not by Ele
 every post type, so `content/notes/hello.md` is reported and served as `/notes/hello`.
 Change the shape there and both halves stay in step.
 
-**Dated URLs — opt-in.** If you want `/notes/2026/08/22/hello`, remove the `postTypes`
-block so the preset's defaults apply, and add `content/notes/notes.11tydata.js`:
+**Dated URLs — opt-in.** If you want `/notes/2026/08/22/hello`, change both halves in
+`indiekit.config.js` so they stay in step:
 
 ```js
-const pad = (n) => String(n).padStart(2, "0");
-export default {
-  layout: "base.njk",
-  eleventyComputed: {
-    permalink: (data) => {
-      const d = new Date(data.page.date);
-      return `notes/${d.getUTCFullYear()}/${pad(d.getUTCMonth() + 1)}/${pad(d.getUTCDate())}/${data.page.fileSlug}/index.html`;
-    },
+const postType = (collection) => ({
+  post: {
+    path: `${collection}/{yyyy}/{MM}/{dd}/{slug}.md`,
+    url: `${collection}/{yyyy}/{MM}/{dd}/{slug}`,
   },
-};
+  // media unchanged
+});
 ```
 
-One file per post type. See [indiekit#902](https://github.com/getindiekit/indiekit/issues/902)
-for why this is needed.
+Nothing else to change. Eleventy derives a page's URL from its input path, so writing the
+date as directories is all it takes — no per-collection data files, no computed permalinks.
+
+Verified against Eleventy 3.1.6: `content/notes/2026/08/24/hello.md` builds to
+`_site/notes/2026/08/24/hello/index.html`.
+
+Do **not** simply delete the `postTypes` block to fall back on the preset's defaults. Those
+put the date in the filename while advertising it as path segments, so the URL Indiekit
+reports does not resolve — see
+[indiekit#902](https://github.com/getindiekit/indiekit/issues/902).
 
 ## How the Eleventy starter differs
 
